@@ -19,7 +19,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-[BepInPlugin("sah10a.adder.rules", "SAH-10A Adder Rules", "0.0.13")]
+[BepInPlugin("sah10a.adder.rules", "SAH-10A Adder Rules", "0.0.14")]
 public class AdderRules : BaseUnityPlugin
 {
     public const string Key = "SAH10A_Adder", Second = "SAH10A_M28", Pod = "SAH10A_RadarPod";
@@ -42,6 +42,7 @@ public class AdderRules : BaseUnityPlugin
         Do(h, typeof(LoadoutSelector), "UpdateWeapons", nameof(Hangar), null); Do(h, typeof(LoadoutSelector), "SaveDefaults", nameof(Hangar), null);
         Do(h, typeof(WeaponChecker), "VetLoadout", nameof(Vet), null); Do(h, typeof(WeaponManager), "SelectAIAircraftWeapons", null, nameof(Computer)); Do(h, typeof(WeaponManager), "SpawnWeapons", nameof(Spawn), null);
         Do(h, typeof(Aircraft), "SetComplexPhysics", null, nameof(Balance)); Do(h, typeof(Aircraft), "FixedUpdate", null, nameof(Step));
+        Do(h, typeof(DuctedFan), "OnEnable", null, nameof(TailForce)); Do(h, typeof(DuctedFan), "FixedUpdate", nameof(AntiTorque), null);
         var lever = AccessTools.Method(typeof(Aircraft), "SetGear", new[] { typeof(bool) }); if (lever != null) h.Patch(lever, new HarmonyMethod(typeof(AdderRules), nameof(Lever))); else Log.LogWarning("the game has changed: no wheel lever");
         Do(h, typeof(Aircraft), "GearStateChanged", nameof(AtOnce), null); Do(h, typeof(LandingGear), "LandingGear_OnSetGear", null, nameof(Contacts));
         if (fLampCraft != null && fLamp != null && fBrakeLamp != null && fLampText != null) Do(h, typeof(GearIndicator), "Refresh", nameof(NoLamp), null); if (fPanelCraft != null) Do(h, typeof(SystemStatusDisplay), "OnSetGear", null, nameof(NoLine));
@@ -237,7 +238,21 @@ public class AdderRules : BaseUnityPlugin
         var c = Of(__instance); if (c == null) return; if (c.show == null) { c.show = c.a.gameObject.AddComponent<AdderShow>(); c.show.a = c.a; } Wheels(c); if (recorder.Value) Record(c);
     }
 
-    // ---- 4. tail rotor: how far the blades are turned (degrees) and whether they are too fast to be seen one by one
+    // ---- 4. tail rotor: anticlockwise main rotor anti-torque guard (idempotent with 0.0.20+ prefab), plus blade pitch visual
+    static void TailForce(Aircraft ___aircraft, Transform ___thrustVector, RotorShaft ___rotorShaft)
+    {
+        if (!Ours(___aircraft) || !___rotorShaft || !___thrustVector) return;
+        var body = ___aircraft.transform;
+        if (Vector3.Dot(___thrustVector.forward, body.right) > .95f)
+        {
+            ___thrustVector.localRotation *= Quaternion.Euler(0f, 180f, 0f);
+            Log.LogInfo("tail thrust vector corrected to " + body.InverseTransformDirection(___thrustVector.forward));
+        }
+    }
+    static void AntiTorque(Aircraft ___aircraft, RotorShaft ___rotorShaft, ref float ___trimThrust)
+    {
+        if (___rotorShaft && Ours(___aircraft)) ___trimThrust = -Mathf.Abs(___trimThrust);
+    }
     internal static float Pitch(DuctedFan f) => fThrust == null || fMaxThrust == null ? 0f : 15f * Mathf.Clamp((float)fThrust.GetValue(f) / Mathf.Max(1f, (float)fMaxThrust.GetValue(f)), -1f, 1f);
     internal static bool Fast(DuctedFan f) => f.GetRPM() * Time.timeScale >= (fRpmLimit == null ? 900f : (float)fRpmLimit.GetValue(f));
 
