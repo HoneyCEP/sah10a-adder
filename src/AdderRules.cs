@@ -19,9 +19,19 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-[BepInPlugin("sah10a.adder.rules", "SAH-10A Adder Rules", "0.0.14")]
+// what Windows shows under Properties > Details; the version comes from Ver in the plugin class
+[assembly: System.Reflection.AssemblyTitle("SAH-10A Adder Rules")]
+[assembly: System.Reflection.AssemblyProduct("SAH-10A Adder")]
+[assembly: System.Reflection.AssemblyCompany("HoneySelect")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 HoneySelect")]
+[assembly: System.Reflection.AssemblyDescription("Helper of the SAH-10A Adder, a helicopter mod for Nuclear Option (BepInEx plugin). Source: https://github.com/HoneyCEP/sah10a-adder")]
+[assembly: System.Reflection.AssemblyVersion(AdderRules.Ver)]
+[assembly: System.Reflection.AssemblyFileVersion(AdderRules.Ver)]
+
+[BepInPlugin("sah10a.adder.rules", "SAH-10A Adder Rules", AdderRules.Ver)]
 public class AdderRules : BaseUnityPlugin
 {
+    internal const string Ver = "0.0.15";
     public const string Key = "SAH10A_Adder", Second = "SAH10A_M28", Pod = "SAH10A_RadarPod";
     internal static BepInEx.Logging.ManualLogSource Log;
     static BepInEx.Configuration.ConfigEntry<bool> guests, recorder;
