@@ -4,7 +4,8 @@
 // 3. skids: they are fixed. The game locks weapons and hides the aiming marks while wheels are down, so off the ground they count as up, at once and without a wheel lever, wheel lamp or voice. The contacts work all the time. Both contacts of one tube break together;
 // 4. tail rotor blades turn with the pedals, the slider moves with them; 5. blinking lights;
 // 6. weapon names on the screen page and the start-up list; 7. weapons of the Kuznia pack if it is installed; 8. flight recorder BepInEx/adder_flight.csv;
-// 9. second chin turret: one mount with two guns. The 20 mm is put away while it is fitted, both guns are tied to the one turret, the sight follows it.
+// 9. second chin turret: one mount with two guns. The 20 mm is put away while it is fitted, both guns are tied to the one turret, the sight follows it;
+// 10. seen from the cockpit the hull around the crew is switched off; it goes on casting its shadow on the ground.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,7 +32,7 @@ using UnityEngine.UI;
 [BepInPlugin("sah10a.adder.rules", "SAH-10A Adder Rules", AdderRules.Ver)]
 public class AdderRules : BaseUnityPlugin
 {
-    internal const string Ver = "0.0.15";
+    internal const string Ver = "0.0.17";
     public const string Key = "SAH10A_Adder", Second = "SAH10A_M28", Pod = "SAH10A_RadarPod";
     internal static BepInEx.Logging.ManualLogSource Log;
     static BepInEx.Configuration.ConfigEntry<bool> guests, recorder;
@@ -46,6 +47,7 @@ public class AdderRules : BaseUnityPlugin
     {
         Log = Logger; var h = new Harmony("sah10a.adder.rules");
         Do(h, typeof(Hardpoint), "SpawnMount", null, nameof(Rail));
+        Do(h, typeof(Aircraft), "SetCockpitRenderers", null, nameof(HullShadow));
         Do(h, typeof(Hardpoint), "SpawnMount", nameof(ChinOff), nameof(ChinOn)); Do(h, typeof(Hardpoint), "RemoveMount", null, nameof(ChinBack)); Do(h, typeof(WeaponManager), "SetActiveStation", null, nameof(Hold)); Do(h, typeof(WeaponMount), "Initialize", null, nameof(Title));
         guests = Config.Bind("Weapons of other packs", "Enabled", true, "Offer weapons of the Kuznia Arsenal pack on the Adder if that pack is installed. In multiplayer everybody needs the same setting.");
         recorder = Config.Bind("Test", "Flight recorder", false, "Write BepInEx/adder_flight.csv while you fly the Adder.");
@@ -67,6 +69,18 @@ public class AdderRules : BaseUnityPlugin
         Do(h, typeof(PylonIndicator), "Start", null, nameof(WatchPage));
         if (fThrust == null || fMaxThrust == null) Log.LogWarning("the game has changed: tail blades stay straight");
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += (a, b) => { try { if (guests.Value) Hang(); } catch (Exception e) { Log.LogWarning("weapons of other packs: " + e.Message); } };
+    }
+    // ---- 10. the game hides the whole hull shell around the crew in the cockpit view, and with it its shadow.
+    // Shells that cast a shadow stay on as shadow only; outside everything is as the game leaves it. Glass casts none and stays off.
+    static void HullShadow(Aircraft __instance, bool enabled, Renderer[] ___exteriorRenderers)
+    {
+        if (!Ours(__instance) || ___exteriorRenderers == null) return;
+        foreach (var r in ___exteriorRenderers)
+        {
+            if (r == null || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) continue;
+            r.shadowCastingMode = enabled ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+            if (enabled) r.enabled = true;
+        }
     }
     static Material railMetal;
     static void Rail(Hardpoint __instance, Aircraft aircraft, Loadout.Mount mount, GameObject __result)

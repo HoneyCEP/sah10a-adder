@@ -55,11 +55,13 @@ internal static class AdderRails
             default: return 9;
         }
     }
+    internal static Quaternion TipRoll(string point)=>Quaternion.Euler(0,0,point.EndsWith("_R")?90:-90);
     internal static void Fit(Transform point, GameObject store, string key, Material metal)
     {
         if (!point || !store || !point.name.StartsWith("pylon_") || key=="SAH10A_RadarPod" || store.transform.Find("Adder rail")) return;
         bool tip=point.name.StartsWith("pylon_tip_"), twin=key=="IRMS1_double";
-        if(tip) store.transform.localRotation=Quaternion.Euler(0,0,point.name.EndsWith("_R")?90:-90);
+        // from 0.0.23 on the station itself is rolled, like the stock wing tips; older packages leave it to us
+        if(tip) store.transform.localRotation=Quaternion.Angle(point.localRotation,Quaternion.identity)>45?Quaternion.identity:TipRoll(point.name);
 
         if(!metal)return;
         int mm=Depth(key), code=mm+(tip?100:0)+(twin?200:0);
